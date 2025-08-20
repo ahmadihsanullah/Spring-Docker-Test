@@ -1,109 +1,114 @@
-# 🚀 RestDemoWithDocker – Running Spring Boot JAR in Docker
+# RestDemoWithDocker
 
-Panduan langkah demi langkah untuk build, copy, dan menjalankan aplikasi Spring Boot di dalam Docker container berbasis OpenJDK.
+Proyek ini adalah contoh sederhana aplikasi **Spring Boot** yang dijalankan di dalam **Docker container**.  
+Terdapat dua cara untuk membuat image:
 
----
-
-## 1. Jalankan Container OpenJDK
-Buat container dari image `openjdk:22-jdk` dan biarkan tetap hidup dengan perintah dummy:
-
-```bash
-docker run -d --name java_test openjdk:22-jdk tail -f /dev/null
-```
+1. **Menggunakan `docker commit`** (cara cepat / eksperimen).
+2. **Menggunakan `Dockerfile`** (cara direkomendasikan untuk production).
 
 ---
 
-## 2. Masuk ke Dalam Container
-Jika ingin masuk ke terminal Linux di dalam container:
+## 🚀 Persiapan
+Pastikan project sudah di-build dengan Maven sehingga menghasilkan JAR di folder `target/`:
 
-```bash
-docker exec -it java_test bash
+```sh
+mvn clean package -DskipTests
 ```
 
----
-
-## 3. Copy JAR ke Container
-Salin hasil build JAR ke dalam container (di folder `/tmp`):
-
-```bash
-docker cp target/RestDemoWithDocker-0.0.1-SNAPSHOT.jar java_test:/tmp
+Hasil build:
 ```
-
-Output:
-```
-Successfully copied 21MB to java_test:/tmp
+target/RestDemoWithDocker-0.0.1-SNAPSHOT.jar
 ```
 
 ---
 
-## 4. Verifikasi JAR di Dalam Container
-Cek isi folder `/tmp` di dalam container:
+## 📌 Cara 1: Menggunakan `docker commit`
 
-```bash
-docker exec java_test ls /tmp
+### 1. Jalankan container dari base image
+```sh
+docker run -it --name java_test openjdk:22-jdk jshell
 ```
 
-Output:
-```
-RestDemoWithDocker-0.0.1-SNAPSHOT.jar
-hsperfdata_root
-```
-
----
-
-## 5. Commit Container menjadi Image Baru
-Simpan container `java_test` menjadi image baru:
-
-```bash
-docker commit java_test ahmad/test-demo-docker:v1
+### 2. Salin JAR ke dalam container
+```sh
+docker cp target/RestDemoWithDocker-0.0.1-SNAPSHOT.jar java_test:/tmp/
 ```
 
-Output:
-```
-sha256:afabef4f4c36141633b7660479058c1edc4aba482374f0484d3100ad27a94b21
-```
-
----
-
-## 6. Buat Image dengan Default CMD
-Supaya container otomatis menjalankan JAR saat `docker run`, commit ulang dengan `CMD`:
-
-```bash
-docker commit --change='CMD ["java","-jar","/tmp/RestDemoWithDocker-0.0.1-SNAPSHOT.jar"]' java_test ahmad/test-demo-docker:v2
+### 3. Commit container menjadi image baru
+```sh
+docker commit \
+  --change='CMD ["java","-jar","/tmp/RestDemoWithDocker-0.0.1-SNAPSHOT.jar"]' \
+  java_test ahmad/test-demo-docker:v2
 ```
 
-Output:
-```
-sha256:9f753e6c6d969267d8d88348ba11f260c82cf782566b3820429d3390c2697265
-```
-
----
-
-## 7. Jalankan Aplikasi
-Sekarang jalankan aplikasi langsung dari image baru:
-
-```bash
+### 4. Jalankan image
+```sh
 docker run -p 8080:8080 ahmad/test-demo-docker:v2
 ```
 
-- `-p 8080:8080` → memetakan port 8080 di container ke 8080 di host
-- Akses aplikasi Spring Boot di browser atau Postman:
-  ```
-  http://localhost:8080
-  ```
-
 ---
 
-## 8. Hentikan & Hapus Container
-Jika sudah tidak dipakai:
+## 📌 Cara 2: Menggunakan Dockerfile (direkomendasikan)
 
-```bash
-docker ps   # cek container yang jalan
-docker stop <container_id>
-docker rm <container_id>
+### Dockerfile
+```dockerfile
+FROM openjdk:22-jdk
+WORKDIR /app
+COPY target/RestDemoWithDocker-0.0.1-SNAPSHOT.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+### 1. Build image
+```sh
+docker build -t ahmad/test-demo-docker:v3 .
+```
+
+### 2. Jalankan container
+```sh
+docker run -p 8080:8080 ahmad/test-demo-docker:v3
+```
+
+Atau jalankan di background:
+```sh
+docker run -d -p 8080:8080 ahmad/test-demo-docker:v3
 ```
 
 ---
 
-✅ Dengan langkah ini, aplikasi Spring Boot kamu sudah berhasil dijalankan di Docker.  
-Cukup build ulang JAR, copy ke container, lalu commit menjadi image versi baru sesuai kebutuhan.  
+## 🌐 Akses Aplikasi
+Buka browser atau gunakan `curl`:
+
+```sh
+curl http://localhost:8080/hello
+```
+
+Respon:
+```
+hello world
+```
+
+---
+
+## 🛠 Debugging
+
+- Cek container yang sedang jalan:
+  ```sh
+  docker ps
+  ```
+- Cek log aplikasi:
+  ```sh
+  docker logs <container_id>
+  ```
+- Masuk ke container:
+  ```sh
+  docker exec -it <container_id> sh
+  ```
+
+---
+
+## 🔖 Versi Image
+- `ahmad/test-demo-docker:v2` → dibuat dengan `docker commit`
+- `ahmad/test-demo-docker:v3` → dibuat dengan `Dockerfile`
+
+Gunakan tag berbeda (`v4`, `v5`, dst) untuk versi berikutnya.
